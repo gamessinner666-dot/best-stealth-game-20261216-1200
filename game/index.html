@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FUSEDECK — Cutaway Ship Stealth · Divert Power to Hide and Lure</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="stage" aria-label="FUSEDECK maritime cutaway stealth game">
+    <canvas id="deckCanvas" width="1280" height="800"></canvas>
+
+    <nav id="topActions" aria-label="Voyage controls">
+      <button type="button" id="btnGuide" title="Field Guide (H)">GUIDE [H]</button>
+      <button type="button" id="btnVoyages" title="Select Voyage (V)">VOYAGES [V]</button>
+      <button type="button" id="btnRetry" title="Restart Voyage (R)">RETRY [R]</button>
+      <button type="button" id="btnMute" title="Toggle Audio (M)">AUDIO [M]</button>
+    </nav>
+
+    <section id="guideSheet" class="archival-sheet hidden" role="dialog" aria-label="Stowaway Field Guide">
+      <div class="sheet-inner">
+        <header class="sheet-head">
+          <h2>STOWAWAY FIELD GUIDE</h2>
+          <p class="sheet-sub">Black out a cabin to hide — its stolen power surges and lures the linked room.</p>
+          <button type="button" id="btnCloseGuide" class="ghost-btn">CLOSE [H]</button>
+        </header>
+        <div class="guide-grid">
+          <article class="guide-plate">
+            <h3>1. DIVERT POWER &amp; SHUNT PINS</h3>
+            <p>Press <strong>E</strong> or click a brass Fuse Box to cut its cabin into cool safe shadow while over-lighting the linked cabin and ringing its fixture to lure nearby officers. Slotted <strong>Brass Shunt Pins</strong> lock a circuit permanently until reclaimed.</p>
+          </article>
+          <article class="guide-plate">
+            <h3>2. READ CONES &amp; CEILING FOOTSTEPS</h3>
+            <p>Officers sweep raycast flashlight cones that clip behind trunks, wardrobes, and boilers. Press <strong>Space</strong> (or <strong>S</strong>) behind cover to tuck safely into shadow. Watch downward <strong>ceiling ripples</strong> to track patrols walking above you.</p>
+          </article>
+          <article class="guide-plate">
+            <h3>3. RECOVER &amp; REACH THE LIFEBOAT</h3>
+            <p>Near misses raise an amber suspicion arc and leave a chalk last-seen ghost — break sight, drop through a floor hatch (<strong>S</strong>), or toss a brass coin decoy (<strong>Q</strong> / Right-Click) to shake pursuit and board the <strong>Sea-Emerald Lifeboat Exit</strong>.</p>
+          </article>
+        </div>
+        <footer class="sheet-foot">
+          <span class="key-strip"><kbd>A/D</kbd> Move · <kbd>W/S</kbd> Stairs &amp; Hatches · <kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Cover · <kbd>E</kbd> / Click Breaker · <kbd>Q</kbd> / Right-Click Coin</span>
+          <button type="button" id="btnEmbark" class="cta-btn">BOARD VESSEL &rarr;</button>
+        </footer>
+      </div>
+    </section>
+
+    <section id="voyageDrawer" class="archival-sheet hidden" role="dialog" aria-label="Vessel and Voyage Selector">
+      <div class="sheet-inner">
+        <header class="sheet-head">
+          <h2>MARITIME MANIFEST · 36 VOYAGES</h2>
+          <p class="sheet-sub">4 Vessel Classes &middot; 108 Maritime Seals &middot; Daily Manifest Seed</p>
+          <button type="button" id="btnCloseVoyages" class="ghost-btn">CLOSE [V]</button>
+        </header>
+        <div id="voyageList" class="voyage-grid"></div>
+        <footer class="sheet-foot">
+          <button type="button" id="btnDailyVoyage" class="ghost-btn">PLAY DAILY MANIFEST</button>
+          <span id="sealSummary" class="mono-stat">0 / 108 SEALS</span>
+        </footer>
+      </div>
+    </section>
+
+    <section id="manifestCard" class="manifest-card hidden" role="dialog" aria-label="Voyage Clearance Manifest">
+      <div class="manifest-border">
+        <div class="manifest-top">
+          <span id="manifestVessel" class="manifest-kicker">VOYAGE 14 / 36 &middot; MV EDDYSTONE</span>
+          <div id="manifestStamp" class="manifest-stamp">ESCAPED UNSEEN</div>
+        </div>
+        <h2 id="manifestTitle" class="manifest-title">Storm-Break Boarding</h2>
+        <div id="manifestStats" class="manifest-stats"></div>
+        <div id="manifestRouteBox" class="manifest-route">
+          <span class="route-label">RECORDED DECK PASSAGE</span>
+          <canvas id="routeMiniCanvas" width="440" height="74"></canvas>
+        </div>
+        <div id="manifestSeals" class="manifest-seals"></div>
+        <div class="manifest-actions">
+          <button type="button" id="btnNextVoyage" class="cta-btn">NEXT VESSEL &rarr;</button>
+          <button type="button" id="btnReplayManifest" class="ghost-btn">REPLAY [R]</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="caughtBanner" class="caught-banner hidden" role="alert">
+      <span class="caught-stamp">APPREHENDED ON DECK</span>
+      <p>The watch spotted your crossing. Slip into darkened cabins or drop through a deck hatch to break pursuit.</p>
+      <button type="button" id="btnCaughtRetry" class="cta-btn">TRY CROSSING AGAIN [R]</button>
+    </section>
+
+    <p id="srStatus" class="sr-only" role="status" aria-live="polite"></p>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

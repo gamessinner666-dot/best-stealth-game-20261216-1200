@@ -1,0 +1,450 @@
+/* FUSEDECK — 1929 Archival Maritime Cutaway Styling (Zero external fonts, zero SaaS chrome) */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1B1714;
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  color: #1A1816;
+  user-select: none;
+}
+
+#stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#deckCanvas {
+  width: min(100vw, 160vh);
+  height: min(100vh, 62.5vw);
+  max-width: 1280px;
+  max-height: 800px;
+  display: block;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  cursor: crosshair;
+}
+
+/* Unboxed hairline controls positioned cleanly inside top-right parchment sky margin */
+#topActions {
+  position: absolute;
+  top: calc(50% - min(50vh, 31.25vw, 400px) + 27px);
+  right: calc(50% - min(50vw, 80vh, 640px) + 34px);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  z-index: 5;
+}
+
+#topActions button {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(94, 72, 52, 0.45);
+  color: #2B2118;
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 3px;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+#topActions button:hover {
+  color: #9C2F24;
+  border-bottom-color: #9C2F24;
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: 2px solid #B58E4C;
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Archival parchment sheets (Field Guide & Voyage Drawer) */
+.archival-sheet {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 22, 28, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.sheet-inner {
+  width: min(940px, 88vw);
+  max-height: 84vh;
+  overflow-y: auto;
+  background: #F5ECD8;
+  border: 2px solid #5E4834;
+  outline: 4px solid #F5ECD8;
+  box-shadow: inset 0 0 0 4px #F5ECD8, inset 0 0 0 5px #B58E4C, 0 22px 54px rgba(0, 0, 0, 0.45);
+  padding: 24px 28px;
+}
+
+.sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid #B58E4C;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.14em;
+  color: #1A1816;
+}
+
+.sheet-sub {
+  margin: 4px 0 0;
+  font-style: italic;
+  font-size: 13.5px;
+  color: #4D3B2A;
+  width: 100%;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.guide-plate {
+  border-top: 2px solid #B58E4C;
+  padding-top: 10px;
+}
+
+.guide-plate h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #9C2F24;
+}
+
+.guide-plate p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #2B2118;
+}
+
+.sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #B58E4C;
+  padding-top: 14px;
+}
+
+.key-strip {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 11.5px;
+  color: #3E3022;
+}
+
+kbd {
+  background: #EAE0CA;
+  border: 1px solid #9A7D56;
+  border-radius: 2px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cta-btn {
+  background: #B83A2A;
+  color: #FBF4E4;
+  border: 1.5px solid #6E1E15;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  padding: 9px 18px;
+  cursor: pointer;
+}
+
+.cta-btn:hover {
+  background: #9E2E20;
+}
+
+.ghost-btn {
+  background: transparent;
+  color: #3A2C1F;
+  border: 1px solid #8A6D46;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+.ghost-btn:hover {
+  background: #EAE0CA;
+}
+
+/* Voyage 36-level catalog grid */
+.voyage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.vessel-col h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1A1816;
+  border-bottom: 1px solid #B58E4C;
+  padding-bottom: 4px;
+}
+
+.voyage-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: #EFE4CD;
+  border: 1px solid #C6AE82;
+  padding: 5px 7px;
+  margin-bottom: 5px;
+  font-family: Georgia, serif;
+  font-size: 11.5px;
+  color: #1A1816;
+  cursor: pointer;
+  text-align: left;
+}
+
+.voyage-btn:hover {
+  background: #E5D4B2;
+  border-color: #9C2F24;
+}
+
+.voyage-btn.active {
+  background: #1E3D52;
+  color: #F7ECCF;
+  border-color: #1A1816;
+}
+
+.voyage-seals {
+  font-family: Consolas, monospace;
+  font-size: 10.5px;
+  color: #1E7A5C;
+  font-weight: 700;
+}
+
+.voyage-btn.active .voyage-seals {
+  color: #FFE07A;
+}
+
+.mono-stat {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1E7A5C;
+}
+
+/* Left-aligned Wax-Stamped Voyage Clearance Manifest (keeps lowered Lifeboat visible on right!) */
+.manifest-card {
+  position: absolute;
+  left: calc(50% - min(50vw, 80vh, 640px) + 42px);
+  top: calc(50% - min(50vh, 31.25vw, 400px) + 104px);
+  width: 540px;
+  max-width: 46vw;
+  background: #F6EEDB;
+  border: 2px solid #5E4834;
+  box-shadow: 0 20px 52px rgba(10, 14, 22, 0.52);
+  padding: 8px;
+  z-index: 15;
+}
+
+.manifest-border {
+  border: 1px solid #B58E4C;
+  padding: 18px 22px 18px;
+  position: relative;
+}
+
+.manifest-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.manifest-kicker {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #6B5238;
+}
+
+.manifest-stamp {
+  border: 3px double #0E6A4C;
+  color: #0E6A4C;
+  font-family: Georgia, serif;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  padding: 5px 12px;
+  transform: rotate(-6deg);
+  background: rgba(18, 128, 92, 0.15);
+}
+
+.manifest-stamp.spotted {
+  border-color: #B83A2A;
+  color: #B83A2A;
+  background: rgba(184, 58, 42, 0.08);
+}
+
+.manifest-title {
+  margin: 2px 0 14px;
+  font-size: 24px;
+  letter-spacing: 0.04em;
+  color: #1A1816;
+}
+
+.manifest-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  border-top: 1px solid #B58E4C;
+  border-bottom: 1px solid #B58E4C;
+  padding: 10px 0;
+  margin-bottom: 12px;
+}
+
+.m-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-stat-k {
+  font-family: Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: #6B5238;
+}
+
+.m-stat-v {
+  font-family: Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1A1816;
+  margin-top: 2px;
+}
+
+.manifest-route {
+  margin-bottom: 12px;
+}
+
+.route-label {
+  display: block;
+  font-family: Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: #6B5238;
+  margin-bottom: 4px;
+}
+
+#routeMiniCanvas {
+  width: 100%;
+  height: 74px;
+  display: block;
+  background: #EFE4CD;
+  border: 1px solid #C6AE82;
+}
+
+.manifest-seals {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+}
+
+.seal-pill {
+  padding: 3px 8px;
+  border: 1px solid #B58E4C;
+  color: #6B5238;
+}
+
+.seal-pill.earned {
+  border-color: #0E6A4C;
+  color: #0F5C43;
+  background: rgba(20, 134, 96, 0.15);
+  font-weight: 700;
+}
+
+.manifest-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Caught banner */
+.caught-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 420px;
+  background: #F5ECD8;
+  border: 2px solid #9C2F24;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  padding: 20px 24px;
+  text-align: center;
+  z-index: 18;
+}
+
+.caught-stamp {
+  display: inline-block;
+  border: 2px solid #9C2F24;
+  color: #9C2F24;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 3px 10px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.caught-banner p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: #2B2118;
+}
