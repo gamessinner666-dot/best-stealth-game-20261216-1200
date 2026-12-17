@@ -6,7 +6,7 @@ import { castVisionPolygon } from './vision-cones.js';
 import { createGuardRoster, updateGuardRoster } from './guard-ai.js';
 import { createAcousticState, emitCoinDecoy, emitSurgeChime, updateAcoustics } from './acoustics.js';
 import { createStowaway, findNearbyCover, findNearbyDoor, findNearbyLink, moveStowaway, checkLifeboatExtraction } from './stealth-physics.js';
-import { createCutawayRenderer } from './cutaway-renderer.js';
+import { createCutawayRenderer } from './render-actors.js';
 import { createMaritimeAudio } from './maritime-audio.js';
 import { countTotalSeals, loadSavedSeals, populateManifestCard, renderVoyageDrawer, saveVoyageSeals } from './hud-manifest.js';
 import { buildVoyageLevel, getDailyVoyageSeed, VOYAGE_CATALOG } from './voyages.js';

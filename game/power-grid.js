@@ -59,7 +59,7 @@ function buildConduitRoute(breakerCabin, breakerX, darkCabin, surgeCabin, railOf
   const surgeSlabY = surgeCabin.slabTop + 9 + railOffset * 4;
 
   // Path from breaker box up into ceiling girder, then along girder/riser into surged cabin lamp.
-  const breakerY = breakerCabin.floorY - 62;
+  const breakerY = breakerCabin.floorY - 68;
   const surgePoints = [
     { x: breakerX, y: breakerY },
     { x: breakerX, y: slabY },
@@ -106,7 +106,7 @@ export function findBreakerAtPoint(grid, cabins, px, py) {
     const cab = cabins.find((r) => r.id === c.breakerCabinId);
     if (!cab) continue;
     const bx = c.breakerX;
-    const by = cab.floorY - 62;
+    const by = cab.floorY - 68;
     if (Math.abs(px - bx) <= 24 && Math.abs(py - by) <= 28) {
       return c;
     }

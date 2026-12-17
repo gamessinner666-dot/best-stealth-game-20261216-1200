@@ -19,7 +19,7 @@ export function collectDeckOccluders(level, deck) {
   // Interior bulkhead walls (solid wall above doorway arch, plus closed doors)
   for (const door of level.doors) {
     if (door.deck !== deck) continue;
-    const archTop = floorY - 76;
+    const archTop = floorY - 82;
     segs.push({ x1: door.x, y1: ceilY, x2: door.x, y2: archTop, kind: 'wall' });
     if (!door.open) {
       segs.push({ x1: door.x, y1: archTop, x2: door.x, y2: floorY, kind: 'door', doorId: door.id });
@@ -65,9 +65,9 @@ function normalizeAngleDiff(angle, center) {
 }
 
 export function castVisionPolygon(guard, level, roomState) {
-  const ox = guard.x + guard.dir * 10;
-  const oy = guard.floorY - 40;
-  const baseAngle = guard.dir >= 0 ? (0.06 + guard.pitchOffset) : (Math.PI - 0.06 - guard.pitchOffset);
+  const ox = guard.x + guard.dir * 13;
+  const oy = guard.floorY - 44;
+  const baseAngle = guard.dir >= 0 ? (0.05 + guard.pitchOffset) : (Math.PI - 0.05 - guard.pitchOffset);
 
   const isDark = roomState === 'DARK';
   const range = guard.state === 'alert'
@@ -208,8 +208,8 @@ export function evaluateLineOfSight(guard, player, level, cone) {
 
   // Sample 3 vertical points standing, or 1 low point when crouched/in cover.
   const sampleYs = player.crouched
-    ? [player.floorY - 17]
-    : [player.floorY - 46, player.floorY - 30, player.floorY - 14];
+    ? [player.floorY - 22]
+    : [player.floorY - 54, player.floorY - 36, player.floorY - 16];
 
   let hits = 0;
   let minDist = Infinity;

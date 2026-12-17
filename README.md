@@ -13,7 +13,7 @@
 - **2D Raycast Vision Cones & Safe Shadow Wedges (`game/vision-cones.js`):** Officer lanterns cast Fresnel-hatched visibility polygons that clip cleanly against bulkheads, closed doors, steamer trunks, wardrobes, and boilers—carving crisp safe shadow wedges behind cover.
 - **Through-Deck Ceiling Footsteps & Coin Decoys (`game/acoustics.js`):** Patrolling officers radiate downward acoustic ripples and plaster dust motes through the ceiling joists above you, paired with spatialized Web Audio creaking floorboards and arcing brass coin decoys.
 - **Learnable Patrols & Near-Miss Recovery (`game/guard-ai.js`):** 4 distinct officer archetypes (*Deck Steward*, *Quartermaster*, *Chief Bosun*, *Watch Purser*) with 3-stage suspicion meters, dashed chalk last-seen ghosts, and forgiving recovery via cover, dark cabins, and floor hatches.
-- **36 Handcrafted Voyages · 4 Vessel Classes · 108 Maritime Seals (`game/voyages.js`):** *SS Marigold* (Atlantic Mail Liner), *PS Magnolia* (Bayou Paddle-Steamer), *IB Framling* (Polar Dawn Icebreaker), and *MV Eddystone* (Lighthouse Supply Tender), plus a Daily Manifest Seed.
+- **Modular Chiaroscuro Cutaway Renderer (`game/render-hull.js`, `game/render-cabins.js`, `game/render-actors.js`, `game/surface-textures.js`):** 1929 gouache lithograph & *ligne claire* exterior hulls (5-stop cylindrical shaded funnels, polar aurora, bayou paddlewheel, lighthouse searchlight), volumetric tungsten lamp pools, glowing Engine Hold boiler fireboxes, sculpted 64px Bézier greatcoat characters, and archival cotton-paper grain.
 
 ## Controls
 - `A` / `D` or `←` / `→` — Move

@@ -43,65 +43,58 @@ export function countTotalSeals(sealsMap) {
 export function renderTopHudOnCanvas(ctx, state) {
   const { level, grid, player, stats } = state;
 
-  // Archival parchment drafting title band (y: 16..64) continuous with the mat border —
-  // guarantees 12:1 contrast on every sky palette (golden-hour, mauve dusk, arctic, storm).
+  // Compact 44px archival parchment drafting header (y: 12..56) — maximizes playable cutaway height!
   ctx.save();
   ctx.fillStyle = '#F3E9D4';
-  ctx.fillRect(16, 16, 1248, 48);
+  ctx.fillRect(12, 12, 1256, 44);
   ctx.strokeStyle = '#B58E4C';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(16, 64);
-  ctx.lineTo(1264, 64);
+  ctx.moveTo(12, 56);
+  ctx.lineTo(1268, 56);
   ctx.stroke();
 
-  // Left: Editorial serif title + vessel tag + 1-line human hook
   ctx.fillStyle = '#1A1816';
-  ctx.font = '700 22px Georgia, "Palatino Linotype", serif';
+  ctx.font = '700 21px Georgia, "Palatino Linotype", serif';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('F U S E D E C K', 34, 41);
+  ctx.fillText('F U S E D E C K', 28, 35);
 
   ctx.fillStyle = '#5E4834';
-  ctx.font = '700 12px Consolas, monospace';
-  ctx.fillText(`·  ${level.vessel.name.toUpperCase()} (${level.vessel.year})  ·  VOYAGE ${level.meta.number}/36`, 204, 40);
+  ctx.font = '700 11.5px Consolas, monospace';
+  ctx.fillText(`·  ${level.vessel.name.toUpperCase()} (${level.vessel.year})  ·  VOYAGE ${level.meta.number}/36`, 194, 34);
 
   ctx.fillStyle = '#3D2E20';
-  ctx.font = 'italic 12.5px Georgia, serif';
-  ctx.fillText('Black out a cabin to hide — its stolen power surges and lures the linked room.', 34, 57);
+  ctx.font = 'italic 12px Georgia, serif';
+  ctx.fillText('Black out a cabin to hide — its stolen power surges and lures the linked room.', 28, 50);
 
-  // Center-right: Tangible Brass Shunt Pins Rack + Coin Decoys + Status Seal
-  const rackX = 562;
+  const rackX = 560;
   ctx.fillStyle = '#5E4834';
-  ctx.font = '700 10px Consolas, monospace';
-  ctx.fillText('BRASS SHUNT PINS', rackX, 31);
+  ctx.font = '700 9.5px Consolas, monospace';
+  ctx.fillText('BRASS SHUNT PINS', rackX, 25);
 
-  // Thin etched brass rail under the physical pins
   ctx.strokeStyle = '#8C6B3F';
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.moveTo(rackX - 4, 55);
-  ctx.lineTo(rackX + 114, 55);
+  ctx.moveTo(rackX - 4, 49);
+  ctx.lineTo(rackX + 114, 49);
   ctx.stroke();
 
   for (let i = 0; i < grid.maxPins; i++) {
-    const px = rackX + 10 + i * 24;
-    const filled = i < grid.pinsAvailable;
-    drawShuntPinIcon(ctx, px, 35, filled);
+    drawShuntPinIcon(ctx, rackX + 10 + i * 24, 29, i < grid.pinsAvailable);
   }
 
   ctx.fillStyle = '#2B2118';
-  ctx.font = '700 12px Consolas, monospace';
-  ctx.fillText(`${grid.pinsAvailable}/${grid.maxPins}`, rackX + 86, 50);
+  ctx.font = '700 11.5px Consolas, monospace';
+  ctx.fillText(`${grid.pinsAvailable}/${grid.maxPins}`, rackX + 86, 44);
 
-  // Coin decoys indicator
-  const coinX = 716;
+  const coinX = 712;
   ctx.fillStyle = '#5E4834';
-  ctx.font = '700 10px Consolas, monospace';
-  ctx.fillText('COINS', coinX, 31);
+  ctx.font = '700 9.5px Consolas, monospace';
+  ctx.fillText('COINS', coinX, 25);
   for (let i = 0; i < 3; i++) {
     const cx = coinX + 8 + i * 16;
     ctx.beginPath();
-    ctx.arc(cx, 46, 5.5, 0, Math.PI * 2);
+    ctx.arc(cx, 40, 5.2, 0, Math.PI * 2);
     if (i < player.coinsLeft) {
       ctx.fillStyle = '#F2C14E';
       ctx.fill();
@@ -115,34 +108,24 @@ export function renderTopHudOnCanvas(ctx, state) {
     }
   }
 
-  // Unboxed stealth status indicator
-  const statX = 796;
+  const statX = 790;
   let statusText = 'UNSEEN';
   let statusColor = '#1D6B52';
-  if (stats.anyAlert) {
-    statusText = 'ALARM!';
-    statusColor = '#B82420';
-  } else if (stats.maxSuspicion >= 0.25) {
-    statusText = 'NEAR MISS';
-    statusColor = '#C85A14';
-  } else if (stats.alarms > 0) {
-    statusText = 'SPOTTED';
-    statusColor = '#9C3B28';
-  }
+  if (stats.anyAlert) { statusText = 'ALARM!'; statusColor = '#B82420'; }
+  else if (stats.maxSuspicion >= 0.25) { statusText = 'NEAR MISS'; statusColor = '#C85A14'; }
+  else if (stats.alarms > 0) { statusText = 'SPOTTED'; statusColor = '#9C3B28'; }
 
   ctx.fillStyle = statusColor;
   ctx.beginPath();
-  ctx.arc(statX, 45, 4.5, 0, Math.PI * 2);
+  ctx.arc(statX, 39, 4.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.font = '700 12.5px Consolas, monospace';
-  ctx.fillText(statusText, statX + 10, 49);
+  ctx.font = '700 12px Consolas, monospace';
+  ctx.fillText(statusText, statX + 10, 43);
 
-  // Quiet inline keycap footer resting cleanly in the lower sea margin (y: 760..776)
-  ctx.fillStyle = 'rgba(246, 237, 217, 0.86)';
+  ctx.fillStyle = 'rgba(246, 237, 217, 0.90)';
   ctx.font = '700 11px Consolas, monospace';
   ctx.textAlign = 'center';
-  const footerText = '[A/D] Move  ·  [W/S] Stairs & Hatch  ·  [Space] Cover  ·  [E / Click] Divert Breaker  ·  [Q / Right-Click] Coin Decoy  ·  [Shift] Sprint';
-  ctx.fillText(footerText, 640, 773);
+  ctx.fillText('[A/D] Move  ·  [W/S] Stairs & Hatch  ·  [Space] Cover  ·  [E / Click] Divert Breaker  ·  [Q / Right-Click] Coin Decoy  ·  [Shift] Sprint', 640, 777);
 
   ctx.restore();
 }
@@ -266,7 +249,7 @@ function drawRouteMiniSchematic(canvas, trail, level) {
 
   // Plot actual recorded stowaway escape route in bold 2.6px vermilion ink + saffron start & emerald exit dots
   if (trail.length > 1) {
-    const mapX = (x) => 38 + ((x - 118) / 1008) * (w - 84);
+    const mapX = (x) => 38 + ((x - 92) / 1064) * (w - 84);
     const mapY = (deck) => (deck === -1 ? 14 : 26 + deck * 16);
 
     g.strokeStyle = '#C83E28';

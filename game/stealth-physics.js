@@ -41,8 +41,8 @@ export function findNearbyDoor(level, deck, x) {
 
 export function moveStowaway(player, input, level, acoustics, dt, hooks = {}) {
   const deckCabins = level.cabins.filter((c) => c.deck === player.deck);
-  const minX = deckCabins.length ? Math.min(...deckCabins.map((c) => c.x0)) + 18 : 130;
-  const maxX = deckCabins.length ? Math.max(...deckCabins.map((c) => c.x1)) - 18 : 1150;
+  const minX = deckCabins.length ? Math.min(...deckCabins.map((c) => c.x0)) + 18 : 104;
+  const maxX = deckCabins.length ? Math.max(...deckCabins.map((c) => c.x1)) - 18 : 1168;
 
   const nearCover = player.deck >= 0 ? findNearbyCover(level, player.deck, player.x) : null;
   if (input.justHide && player.deck >= 0) {
@@ -109,7 +109,7 @@ export function moveStowaway(player, input, level, acoustics, dt, hooks = {}) {
       player.inCoverId = null;
       if (upLink.toDeck === -1) {
         player.deck = -1;
-        player.floorY = 228;
+        player.floorY = 196;
         player.x = upLink.x;
         player.climbingBoatDeck = true;
         hooks.onDeckChange?.(upLink);

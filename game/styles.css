@@ -38,8 +38,8 @@ html, body {
 /* Unboxed hairline controls positioned cleanly inside top-right parchment sky margin */
 #topActions {
   position: absolute;
-  top: calc(50% - min(50vh, 31.25vw, 400px) + 27px);
-  right: calc(50% - min(50vw, 80vh, 640px) + 34px);
+  top: calc(50% - min(50vh, 31.25vw, 400px) + 22px);
+  right: calc(50% - min(50vw, 80vh, 640px) + 28px);
   display: flex;
   gap: 10px;
   align-items: center;
@@ -279,17 +279,17 @@ kbd {
   color: #1E7A5C;
 }
 
-/* Left-aligned Wax-Stamped Voyage Clearance Manifest (keeps lowered Lifeboat visible on right!) */
+/* Slim left-aligned Wax-Stamped Voyage Clearance Manifest (~36% width -> >60% of vessel visible!) */
 .manifest-card {
   position: absolute;
-  left: calc(50% - min(50vw, 80vh, 640px) + 42px);
-  top: calc(50% - min(50vh, 31.25vw, 400px) + 104px);
-  width: 540px;
-  max-width: 46vw;
+  left: calc(50% - min(50vw, 80vh, 640px) + 34px);
+  top: calc(50% - min(50vh, 31.25vw, 400px) + 84px);
+  width: 468px;
+  max-width: 39vw;
   background: #F6EEDB;
   border: 2px solid #5E4834;
-  box-shadow: 0 20px 52px rgba(10, 14, 22, 0.52);
-  padding: 8px;
+  box-shadow: 0 20px 52px rgba(10, 14, 22, 0.56);
+  padding: 7px;
   z-index: 15;
 }
 
