@@ -1,418 +1,347 @@
-// Sculpted 64px Bezier greatcoat characters, glowing bullseye lanterns, lush volumetric
-// raycast vision beams (zero wireframe scratchiness), safe shadow wedges & ceiling ripples.
+// Master 2.5D top-down renderer: orchestrates ocean/hull, deckplan, volumetric 360-deg vision cones,
+// cover shadow wedges, through-wall acoustic ripples, sculpted Stowaway (Verlet saffron scarf + seafoam halo),
+// sculpted Officers (peaked white caps + bullseye lanterns), and chalk LAST SEEN ghosts.
 
 import { createSurfaceAtlas } from './surface-textures.js';
-import { renderTopHudOnCanvas } from './hud-manifest.js';
-import { W, H, drawSkyAndVesselExterior, drawAnimatedOceanAndAtmosphere, drawLifeboatExit, drawParchmentBorder } from './render-hull.js';
-import { drawRecessedCabinsStatic, drawCabinLightingAndLamps, drawConduitsAndBreakers, drawDoorsAndLinks, drawCoverProp } from './render-cabins.js';
+import { W, H, drawOceanBackdrop, drawShipHullAndDeck, drawLighthouseBeamOverlay, drawLifeboatExit, drawCompassAndParchmentFrame } from './render-ocean-hull.js';
+import { drawRoomFloorsAndLighting, drawFloorConduitsAndBreakers, drawExtrudedBulkheadWalls, drawCoverIslands } from './render-deckplan.js';
+import { renderHeaderOnCanvas } from './manifest-hud.js';
 
-export function createCutawayRenderer(canvas) {
+export function createDeckplanRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const atlas = createSurfaceAtlas(ctx);
-  let cachedKey = null;
-  const staticPlate = document.createElement('canvas');
-  staticPlate.width = W;
-  staticPlate.height = H;
-
-  function ensureStatic(level) {
-    const key = `${level.vessel.id}_${level.meta.index}`;
-    if (cachedKey === key) return;
-    cachedKey = key;
-    const g = staticPlate.getContext('2d');
-    g.clearRect(0, 0, W, H);
-    g.save();
-    g.beginPath(); g.rect(12, 12, W - 24, H - 24); g.clip();
-    drawSkyAndVesselExterior(g, level, atlas);
-    drawRecessedCabinsStatic(g, level, atlas);
-    g.restore();
-  }
 
   function render(state) {
-    ensureStatic(state.level);
     ctx.save();
     if (state.shake > 0.1) {
       ctx.translate(Math.sin(state.time * 58) * state.shake, Math.cos(state.time * 47) * state.shake * 0.6);
     }
-    ctx.drawImage(staticPlate, 0, 0);
 
     ctx.save();
     ctx.beginPath(); ctx.rect(12, 12, W - 24, H - 24); ctx.clip();
-    drawAnimatedOceanAndAtmosphere(ctx, state.level, state.time);
-    drawLifeboatExit(ctx, state.level, state.mode === 'won', state.time);
-    drawCabinLightingAndLamps(ctx, state.level, state.grid, state.mode, state.time);
-    drawConduitsAndBreakers(ctx, state.level, state.grid, state.player, state.time);
-    drawDoorsAndLinks(ctx, state.level);
-    drawPatrolCues(ctx, state.guards);
-    drawVolumetricVisionCones(ctx, state.guards, atlas);
-    drawCoversAndCharacters(ctx, state);
-    drawAcousticsAndRipples(ctx, state.acoustics);
+
+    // Layer 1: Shimmering ocean, wake foam, ice floes, paddlewheel & curved 2.5D ship hull
+    drawOceanBackdrop(ctx, state.level, state.time);
+    drawShipHullAndDeck(ctx, state.level, atlas, state.time);
+
+    // Layer 2: Textured rooms, DARK/SURGE lighting, recessed brass conduits & learnable patrol tracks
+    drawRoomFloorsAndLighting(ctx, state.level, atlas, state.mode, state.time, state.grid, state.officers);
+    drawFloorConduitsAndBreakers(ctx, state.grid, state.player, state.time);
+    drawPatrolRoutes(ctx, state.officers);
+
+    // Layer 3: 360-deg volumetric raycast vision cones + crisp dark shadow wedges behind cover
+    drawVolumetricCones(ctx, state.officers, atlas);
+
+    // Layer 4: 2.5D extruded bulkhead walls & sculpted cover islands
+    drawExtrudedBulkheadWalls(ctx, state.level);
+    drawCoverIslands(ctx, state.level, state.time);
+
+    // Layer 5: Through-wall acoustic ripples, coins, LAST SEEN ghosts, Stowaway & Officers
+    drawAcousticRipplesAndCoins(ctx, state.acoustics);
+    for (const o of state.officers) {
+      if (o.lastSeen && o.lastSeen.alpha > 0.05) drawLastSeenGhost(ctx, o, o.lastSeen);
+    }
+    if (state.mode !== 'won') drawStowaway(ctx, state.player, state.time);
+    for (const o of state.officers) drawOfficer(ctx, o);
     drawContextHint(ctx, state);
 
+    // Layer 6: Sea-Emerald Lifeboat Exit & MV Eddystone revolving lighthouse beam
+    drawLifeboatExit(ctx, state.level, state.mode === 'won', state.time);
+    drawLighthouseBeamOverlay(ctx, state.level, state.time);
+
+    // Subtle near-miss crimson-amber edge vignette
     if (state.stats.maxSuspicion >= 0.35 && state.mode === 'playing') {
-      const a = Math.min(0.24, (state.stats.maxSuspicion - 0.3) * 0.36) * (0.74 + 0.26 * Math.sin(state.time * 9));
+      const a = Math.min(0.24, (state.stats.maxSuspicion - 0.3) * 0.35) * (0.75 + 0.25 * Math.sin(state.time * 9));
       const vg = ctx.createRadialGradient(W * 0.5, H * 0.5, 340, W * 0.5, H * 0.5, 760);
-      vg.addColorStop(0, 'rgba(255, 110, 36, 0)');
-      vg.addColorStop(1, `rgba(232, 62, 24, ${a.toFixed(3)})`);
-      ctx.fillStyle = vg; ctx.fillRect(12, 12, W - 24, H - 24);
+      vg.addColorStop(0, 'rgba(255, 92, 42, 0)');
+      vg.addColorStop(1, `rgba(220, 48, 36, ${a.toFixed(3)})`);
+      ctx.fillStyle = vg; ctx.fillRect(12, 56, W - 24, H - 68);
     }
 
-    // Archival cotton-paper grain multiply + matte gouache shadow lift
+    // Archival cotton-paper grain multiply + matte black-lift
     ctx.save();
-    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.11;
-    ctx.fillStyle = atlas.paperPattern; ctx.fillRect(12, 12, W - 24, H - 24);
-    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.032;
-    ctx.fillStyle = '#283A56'; ctx.fillRect(12, 12, W - 24, H - 24);
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.10;
+    ctx.fillStyle = atlas.paper; ctx.fillRect(12, 12, W - 24, H - 24);
     ctx.restore();
 
-    ctx.restore();
-    drawParchmentBorder(ctx);
-    renderTopHudOnCanvas(ctx, state);
+    ctx.restore(); // end inner viewport clip
+    drawCompassAndParchmentFrame(ctx);
+    renderHeaderOnCanvas(ctx, state);
     ctx.restore();
   }
 
   return { render };
 }
 
-function drawPatrolCues(ctx, guards) {
+function drawPatrolRoutes(ctx, officers) {
   ctx.save();
-  for (const g of guards) {
-    ctx.strokeStyle = 'rgba(242, 193, 78, 0.26)';
-    ctx.lineWidth = 1.2; ctx.setLineDash([4, 6]);
-    ctx.beginPath(); ctx.moveTo(g.patrolMin, g.floorY - 3); ctx.lineTo(g.patrolMax, g.floorY - 3); ctx.stroke();
+  for (const o of officers) {
+    if (o.pts.length < 2) continue;
+    const trace = () => {
+      ctx.beginPath();
+      o.pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.closePath();
+    };
+    // Dual-contrast archival patrol tracks (legible on BOTH dark salons & sunlit decks at 768x480!)
+    ctx.strokeStyle = 'rgba(18, 22, 28, 0.36)';
+    ctx.lineWidth = 3.2; ctx.setLineDash([6, 8]); trace(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 224, 128, 0.62)';
+    ctx.lineWidth = 1.6; ctx.setLineDash([6, 8]); trace(); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(242, 193, 78, 0.52)';
-    for (const px of [g.patrolMin, g.patrolMax]) { ctx.beginPath(); ctx.arc(px, g.floorY - 3, 2.5, 0, Math.PI * 2); ctx.fill(); }
+
+    // Waypoint studs + directional brass patrol arrowheads along legs
+    for (let i = 0; i < o.pts.length; i++) {
+      const a = o.pts[i];
+      const b = o.pts[(i + 1) % o.pts.length];
+      ctx.fillStyle = '#18222C'; ctx.beginPath(); ctx.arc(a.x, a.y, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#F5C44C'; ctx.beginPath(); ctx.arc(a.x, a.y, 2.2, 0, Math.PI * 2); ctx.fill();
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len >= 96) {
+        const mx = (a.x + b.x) * 0.5; const my = (a.y + b.y) * 0.5;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
+        ctx.fillStyle = '#F5C44C'; ctx.strokeStyle = '#18222C'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -3.5); ctx.lineTo(-4, 3.5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
   ctx.restore();
 }
 
-function drawVolumetricVisionCones(ctx, guards, atlas) {
-  for (const g of guards) {
-    if (!g.cone || g.cone.points.length < 2) continue;
-    const { origin, points, range, shadowWedges } = g.cone;
-    const isAlert = g.state === 'alert';
-    const isSusp = g.state === 'suspicious' || g.suspicion >= 0.25;
+function drawVolumetricCones(ctx, officers, atlas) {
+  for (const o of officers) {
+    if (!o.cone || o.cone.points.length < 2) continue;
+    const { origin, points, range, shadowWedges } = o.cone;
+    const isAlert = o.state === 'alert';
+    const isSusp = o.state === 'suspicious' || o.suspicion >= 0.25;
 
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(origin.x, origin.y);
-    for (const pt of points) ctx.lineTo(pt.x, pt.y);
+    for (const p of points) ctx.lineTo(p.x, p.y);
     ctx.closePath();
 
-    // Lush translucent volumetric lantern beam (bright core -> rich warm falloff, zero scratchy wireframe!)
     const grad = ctx.createRadialGradient(origin.x, origin.y, 4, origin.x, origin.y, range);
     if (isAlert) {
-      grad.addColorStop(0, 'rgba(255, 224, 180, 0.72)');
-      grad.addColorStop(0.28, 'rgba(246, 62, 42, 0.52)');
-      grad.addColorStop(0.75, 'rgba(232, 46, 36, 0.26)');
-      grad.addColorStop(1, 'rgba(232, 46, 36, 0.04)');
+      grad.addColorStop(0, 'rgba(255, 224, 184, 0.78)');
+      grad.addColorStop(0.28, 'rgba(255, 72, 62, 0.56)');
+      grad.addColorStop(0.75, 'rgba(236, 48, 42, 0.28)');
+      grad.addColorStop(1, 'rgba(236, 48, 42, 0.05)');
     } else if (isSusp) {
-      grad.addColorStop(0, 'rgba(255, 240, 186, 0.70)');
-      grad.addColorStop(0.28, 'rgba(255, 118, 28, 0.50)');
-      grad.addColorStop(0.75, 'rgba(246, 98, 24, 0.26)');
-      grad.addColorStop(1, 'rgba(246, 98, 24, 0.05)');
+      grad.addColorStop(0, 'rgba(255, 240, 186, 0.74)');
+      grad.addColorStop(0.28, 'rgba(255, 148, 34, 0.50)');
+      grad.addColorStop(0.75, 'rgba(244, 118, 26, 0.26)');
+      grad.addColorStop(1, 'rgba(244, 118, 26, 0.05)');
     } else {
-      grad.addColorStop(0, 'rgba(255, 248, 206, 0.62)');
-      grad.addColorStop(0.30, 'rgba(255, 198, 66, 0.36)');
-      grad.addColorStop(0.75, 'rgba(244, 168, 46, 0.19)');
-      grad.addColorStop(1, 'rgba(240, 152, 36, 0.04)');
+      grad.addColorStop(0, 'rgba(255, 248, 190, 0.78)');
+      grad.addColorStop(0.32, 'rgba(255, 194, 52, 0.48)');
+      grad.addColorStop(0.76, 'rgba(236, 152, 26, 0.28)');
+      grad.addColorStop(1, 'rgba(220, 132, 18, 0.08)');
     }
-    ctx.fillStyle = grad;
-    ctx.fill();
+    ctx.fillStyle = grad; ctx.fill();
 
-    // Subtle glowing boundary rays
-    const edgeColor = isAlert ? 'rgba(255, 58, 38, 0.85)' : isSusp ? 'rgba(255, 102, 28, 0.84)' : 'rgba(244, 146, 42, 0.68)';
-    ctx.strokeStyle = edgeColor;
-    ctx.lineWidth = 1.9;
+    // Dual-contrast cone boundary rays (pops cleanly on BOTH dark salons & pale sunlit teak!)
+    ctx.strokeStyle = isAlert ? 'rgba(130, 18, 14, 0.65)' : isSusp ? 'rgba(140, 56, 8, 0.60)' : 'rgba(138, 82, 12, 0.56)';
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(origin.x, origin.y); ctx.lineTo(points[0].x, points[0].y);
     ctx.moveTo(origin.x, origin.y); ctx.lineTo(points[points.length - 1].x, points[points.length - 1].y);
     ctx.stroke();
+    ctx.strokeStyle = isAlert ? 'rgba(255, 84, 68, 0.94)' : isSusp ? 'rgba(255, 162, 42, 0.92)' : 'rgba(255, 232, 126, 0.90)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
 
-    // Crisp opaque safe shadow wedges behind occluding cover + golden lit front edge!
+    // Cool dark cast shadow-pocket wedges behind occluding cover islands
     for (const w of shadowWedges) {
       ctx.beginPath();
       ctx.moveTo(w.poly[0].x, w.poly[0].y);
       for (let i = 1; i < w.poly.length; i++) ctx.lineTo(w.poly[i].x, w.poly[i].y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(8, 14, 28, 0.54)';
-      ctx.fill();
-      ctx.fillStyle = atlas.hatchPattern;
-      ctx.fill();
-
-      ctx.strokeStyle = '#FFE694';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(w.frontEdge.x, w.frontEdge.y1);
-      ctx.lineTo(w.frontEdge.x, w.frontEdge.y2);
-      ctx.stroke();
+      ctx.fillStyle = 'rgba(8, 18, 36, 0.44)'; ctx.fill();
+      ctx.fillStyle = atlas.hatch; ctx.fill();
     }
     ctx.restore();
   }
 }
 
-function drawCoversAndCharacters(ctx, state) {
-  const { level, player, guards, time } = state;
-  for (const cov of level.covers) {
-    if (player.inCoverId === cov.id) continue;
-    drawCoverProp(ctx, cov, level, false, time);
-  }
-  for (const g of guards) {
-    if (g.lastSeenGhost && g.lastSeenGhost.alpha > 0.05) drawLastSeenGhost(ctx, g, g.lastSeenGhost);
-  }
-  for (const g of guards) drawSculptedOfficer(ctx, g);
-  if (state.mode !== 'won') drawSculptedStowaway(ctx, player, time);
-  if (player.inCoverId) {
-    const occ = level.covers.find((c) => c.id === player.inCoverId);
-    if (occ) drawCoverProp(ctx, occ, level, true, time);
-  }
-}
-
-function drawSculptedStowaway(ctx, p, time) {
-  const x = p.x;
-  const y = p.floorY;
-  const dir = p.dir || 1;
-  const crouched = p.crouched;
-  const stride = Math.sin(p.walkPhase) * (p.vx !== 0 ? 8 : 0);
-
+function drawStowaway(ctx, p, time) {
   ctx.save();
-  ctx.fillStyle = 'rgba(10, 14, 24, 0.48)';
-  ctx.beginPath(); ctx.ellipse(x, y - 1, crouched ? 17 : 14, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+  // Grounded AO shadow
+  ctx.fillStyle = 'rgba(8, 14, 22, 0.48)';
+  ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 5, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Luminous cool seafoam-ivory stealth aura when hidden/dark
+  // Luminous Seafoam HIDDEN rim halo when concealed in dark room or behind cover!
   if (p.hidden) {
-    const aura = ctx.createRadialGradient(x, y - 24, 4, x, y - 24, 38);
-    aura.addColorStop(0, 'rgba(136, 232, 234, 0.34)');
-    aura.addColorStop(1, 'rgba(136, 232, 234, 0)');
-    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(x, y - 24, 38, 0, Math.PI * 2); ctx.fill();
+    const aura = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, 34);
+    aura.addColorStop(0, 'rgba(94, 234, 212, 0.36)');
+    aura.addColorStop(1, 'rgba(94, 234, 212, 0)');
+    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 18, 0, Math.PI * 2); ctx.stroke();
   }
 
-  ctx.translate(x, y);
-  ctx.scale(dir, 1);
+  // Unmistakable top-down Stowaway figure: broad trench-coat shoulders, forward crouched arms,
+  // crisp tapered saffron shoulder scarf & distinct knit watch cap with crimson pom-pom!
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle);
+  const sc = p.crouched ? 0.94 : 1.02;
+  ctx.scale(sc, sc);
+  const sw = Math.sin(time * 5.2 + p.walkPhase) * 4;
 
-  const headY = crouched ? -33 : -51;
-  const topY = crouched ? -25 : -41;
-  const botY = crouched ? -8 : -14;
-
-  // Articulated bent-knee stride boots
-  ctx.strokeStyle = '#181E28'; ctx.lineWidth = 4.8; ctx.lineCap = 'round';
+  // Tapered saffron scarf fluttering neatly off left shoulder (crisp fabric silhouette, never abstract arc)
+  ctx.fillStyle = '#FFC838'; ctx.strokeStyle = '#141C24'; ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(-3, botY); ctx.lineTo(-5 - stride, -2);
-  ctx.moveTo(4, botY); ctx.lineTo(6 + stride, -2);
-  ctx.stroke();
-
-  // Tapered flared trenchcoat with 2-tone front-to-back clip shading
-  const coatGrad = ctx.createLinearGradient(-12, topY, 13, botY);
-  coatGrad.addColorStop(0, p.hidden ? '#1B3A4E' : '#142C3D');
-  coatGrad.addColorStop(0.6, p.hidden ? '#326686' : '#254C66');
-  coatGrad.addColorStop(1, p.hidden ? '#4884A6' : '#326482');
-  ctx.fillStyle = coatGrad;
-  ctx.strokeStyle = '#1A1816'; ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(-12, botY + 2);
-  ctx.quadraticCurveTo(-11, (topY + botY) * 0.5, -7, topY);
-  ctx.quadraticCurveTo(2, topY - 2, 9, topY + 2);
-  ctx.quadraticCurveTo(13, (topY + botY) * 0.5, 13, botY + 2);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-
-  if (p.hidden) {
-    ctx.strokeStyle = '#B8F6F2'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(-11, botY); ctx.quadraticCurveTo(-10, (topY + botY) * 0.5, -6, topY); ctx.stroke();
-  }
-
-  // 2-tone billowing S-curve Saffron Scarf (#FFC838 / #CF7E14 / #FFF2AA)
-  const fl = Math.sin(time * 5 + p.walkPhase) * 3;
-  const scGrad = ctx.createLinearGradient(-28, topY, 8, topY + 18);
-  scGrad.addColorStop(0, '#CF7E14'); scGrad.addColorStop(0.5, '#FFC838'); scGrad.addColorStop(1, '#FFF2AA');
-  ctx.fillStyle = scGrad; ctx.strokeStyle = '#1A1816'; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-5, topY + 1);
-  ctx.bezierCurveTo(-14, topY + 3 + fl, -22, topY + 12 - fl, -31, topY + 12);
-  ctx.lineTo(-27, topY + 20);
-  ctx.bezierCurveTo(-18, topY + 18 - fl, -10, topY + 11 + fl, 8, topY + 6);
-  ctx.lineTo(8, topY - 1);
+  ctx.moveTo(-4, -5);
+  ctx.quadraticCurveTo(-18, -10 + sw * 0.5, -32, -5 + sw);
+  ctx.lineTo(-27, 2 + sw * 0.7);
+  ctx.quadraticCurveTo(-15, -1 + sw * 0.4, -4, 3);
   ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#E28A1B'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-6, -1); ctx.quadraticCurveTo(-18, -4 + sw * 0.5, -28, -1 + sw * 0.8); ctx.stroke();
 
-  // Head & tilted ivory Breton sailor cap
-  ctx.fillStyle = '#EFCDA8'; ctx.beginPath(); ctx.arc(2, headY, 7.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#FFF8E4'; ctx.beginPath(); ctx.ellipse(1, headY - 6, 10.5, 4.6, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#1A1816'; ctx.fillRect(3, headY - 4.5, 9, 2.6);
+  // Crouched hands/forearms tucked forward (instantly reads as sneaking person!)
+  ctx.fillStyle = '#2B3E52'; ctx.strokeStyle = '#0E1620'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.ellipse(9, -9.5, 6.2, 3.6, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(9, 9.5, 6.2, 3.6, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#F2CBA0';
+  ctx.beginPath(); ctx.arc(13.5, -7.5, 2.7, 0, Math.PI * 2); ctx.arc(13.5, 7.5, 2.7, 0, Math.PI * 2); ctx.fill();
+
+  // Tailored slate-navy peacoat torso & broad shoulders + crisp collar lapels
+  ctx.fillStyle = '#24384D'; ctx.strokeStyle = '#0E1620'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 11.5, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#38526E';
+  ctx.beginPath(); ctx.moveTo(4, -7); ctx.lineTo(10, -4); ctx.lineTo(6, 0); ctx.lineTo(10, 4); ctx.lineTo(4, 7); ctx.closePath(); ctx.fill();
+
+  // Distinct Deep-Navy Knit Watch Cap + Saffron Rib Band + Crimson Pom-Pom
+  ctx.fillStyle = '#182838'; ctx.strokeStyle = '#0E1620'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(1.5, 0, 8.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#FFC838'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(1.5, 0, 6.0, -Math.PI * 0.55, Math.PI * 0.55); ctx.stroke();
+  ctx.fillStyle = '#D94234'; ctx.strokeStyle = '#141C24'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(-0.5, 0, 2.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  if (p.hidden) {
+    ctx.fillStyle = 'rgba(13, 46, 52, 0.90)'; ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 1.2;
+    ctx.fillRect(p.x - 24, p.y - 34, 48, 13); ctx.strokeRect(p.x - 24, p.y - 34, 48, 13);
+    ctx.fillStyle = '#C6FFF4'; ctx.font = '700 8.5px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('HIDDEN', p.x, p.y - 24.5);
+  }
   ctx.restore();
 }
 
-function drawSculptedOfficer(ctx, g) {
-  const x = g.x;
-  const y = g.floorY;
-  const dir = g.dir || 1;
-  const stride = Math.sin(g.walkPhase) * 7.5;
-  const broad = g.arch.heavyBoots ? 14 : 12;
+function drawOfficer(ctx, o) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 14, 22, 0.48)';
+  ctx.beginPath(); ctx.ellipse(o.x + 2, o.y + 5, 17, 14, 0, 0, Math.PI * 2); ctx.fill();
 
   ctx.save();
-  ctx.fillStyle = 'rgba(10, 14, 24, 0.48)';
-  ctx.beginPath(); ctx.ellipse(x, y - 1, 16, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(o.x, o.y);
+  ctx.rotate(o.angle);
 
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(dir, 1);
+  // Extended brass bullseye lantern with glowing halo
+  const lx = 15; const ly = 8;
+  const bloom = ctx.createRadialGradient(lx, ly, 2, lx, ly, 20);
+  bloom.addColorStop(0, 'rgba(255, 250, 210, 0.90)');
+  bloom.addColorStop(0.5, 'rgba(255, 198, 72, 0.36)');
+  bloom.addColorStop(1, 'rgba(255, 198, 72, 0)');
+  ctx.fillStyle = bloom; ctx.beginPath(); ctx.arc(lx, ly, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#F5C44C'; ctx.strokeStyle = '#141C24'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(lx, ly, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  // Navy trousers & articulated stride boots
-  ctx.strokeStyle = '#162030'; ctx.lineWidth = g.arch.heavyBoots ? 6 : 5; ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-4, -19); ctx.lineTo(-6 - stride, -2);
-  ctx.moveTo(4, -19); ctx.lineTo(6 + stride, -2);
-  ctx.stroke();
+  // Double-breasted officer shoulders + gold epaulettes
+  ctx.fillStyle = o.spec.coat; ctx.strokeStyle = '#121820'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 12.5, 17.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = o.spec.trim;
+  ctx.fillRect(-3, -15.5, 6, 5); ctx.fillRect(-3, 10.5, 6, 5);
 
-  // Sculpted flared naval greatcoat with directional 2-tone volumetric shading
-  const isWhite = g.role === 'purser';
-  const coatGrad = ctx.createLinearGradient(-broad, -46, broad, -16);
-  if (isWhite) {
-    coatGrad.addColorStop(0, '#B2B6BE'); coatGrad.addColorStop(0.55, '#F4EEDC'); coatGrad.addColorStop(1, '#FFFDF6');
-  } else {
-    coatGrad.addColorStop(0, '#6E1614'); coatGrad.addColorStop(0.55, g.arch.coatColor); coatGrad.addColorStop(1, '#E24334');
-  }
-  ctx.fillStyle = coatGrad; ctx.strokeStyle = '#1A1816'; ctx.lineWidth = 2.3;
-  ctx.beginPath();
-  ctx.moveTo(-broad - 2, -16);
-  ctx.quadraticCurveTo(-broad, -32, -broad + 3, -46);
-  ctx.lineTo(broad - 2, -46);
-  ctx.quadraticCurveTo(broad + 1, -32, broad + 2, -16);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-
-  // Naval sash, lapel & double-breasted brass buttons
-  ctx.fillStyle = g.arch.lapelColor ?? '#162030';
-  ctx.fillRect(-broad + 3, -46, 6, 17);
-  ctx.fillRect(-broad, -27, broad * 2, 4.5);
-  ctx.fillStyle = '#F5C44C';
-  ctx.fillRect(-broad, -26, broad * 2, 2.4);
-  for (const by of [-40, -33]) { ctx.fillRect(2, by, 2.8, 2.8); ctx.fillRect(7, by, 2.8, 2.8); }
-
-  // Extended arm & glowing bullseye brass lantern with radial bloom!
-  ctx.strokeStyle = isWhite ? '#E6DFCE' : g.arch.coatColor; ctx.lineWidth = 4.6;
-  ctx.beginPath(); ctx.moveTo(4, -40); ctx.lineTo(15, -38); ctx.stroke();
-  const lx = 15; const ly = -41;
-  const lBloom = ctx.createRadialGradient(lx + 4, ly, 2, lx + 4, ly, 24);
-  lBloom.addColorStop(0, 'rgba(255, 250, 210, 0.88)');
-  lBloom.addColorStop(0.45, 'rgba(255, 194, 68, 0.42)');
-  lBloom.addColorStop(1, 'rgba(255, 194, 68, 0)');
-  ctx.fillStyle = lBloom; ctx.beginPath(); ctx.arc(lx + 4, ly, 24, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#F4CC6B'; ctx.strokeStyle = '#1A1816'; ctx.lineWidth = 1.6;
-  ctx.fillRect(12, -46, 8, 11); ctx.strokeRect(12, -46, 8, 11);
-  ctx.fillStyle = '#FFFCE0'; ctx.fillRect(17, -44, 3.5, 7);
-
-  // Head & crisp peaked naval cap
-  ctx.fillStyle = '#EAC49E'; ctx.beginPath(); ctx.arc(1, -54, 7.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = g.arch.capColor;
-  ctx.beginPath(); ctx.moveTo(-10, -59); ctx.lineTo(12, -59); ctx.lineTo(9, -67); ctx.lineTo(-8, -66); ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#161E2B'; ctx.fillRect(2, -60, 12, 3.2);
-  ctx.fillStyle = '#F5C44C'; ctx.beginPath(); ctx.arc(4, -63, 2.4, 0, Math.PI * 2); ctx.fill();
+  // Peaked White Officer Cap + glossy patent visor pointing along facing angle
+  ctx.fillStyle = '#11161E'; ctx.beginPath(); ctx.arc(8, 0, 7.5, -Math.PI * 0.48, Math.PI * 0.48); ctx.fill();
+  ctx.fillStyle = '#FBF7EE'; ctx.beginPath(); ctx.arc(1, 0, 9.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.arc(6.5, 0, 2.2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  // Diegetic semicircular suspicion arc + speech callout with downward notch
-  if (g.suspicion > 0.05 || g.state === 'investigate' || g.state === 'alert') {
-    const gy = y - 82;
-    const fill = g.state === 'alert' ? 1 : Math.max(g.suspicion, g.state === 'investigate' ? 0.35 : 0);
-    const col = g.state === 'alert' ? '#E63228' : '#FFB026';
-    ctx.fillStyle = 'rgba(22, 20, 18, 0.84)';
-    ctx.beginPath(); ctx.arc(x, gy, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.arc(x, gy, 13, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * fill); ctx.stroke();
-    ctx.fillStyle = '#FFF8E2'; ctx.font = '700 14px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(g.state === 'alert' || g.suspicion >= 0.55 ? '!' : '?', x, gy + 1);
+  // Diegetic suspicion ring + ? / ! medallion + speech callout
+  if (o.suspicion > 0.05 || o.state === 'investigate' || o.state === 'alert') {
+    const gy = o.y - 28;
+    const fill = o.state === 'alert' ? 1 : Math.max(o.suspicion, o.state === 'investigate' ? 0.36 : 0);
+    const col = o.state === 'alert' ? '#FF4D4D' : '#FFB026';
 
-    if (g.calloutText) {
-      const tw = Math.max(82, g.calloutText.length * 6.9 + 16);
-      const bx = x - tw * 0.5; const by = gy - 35;
-      ctx.fillStyle = '#FAF2DF'; ctx.strokeStyle = '#4A3726'; ctx.lineWidth = 1.5;
-      ctx.fillRect(bx, by, tw, 19); ctx.strokeRect(bx, by, tw, 19);
-      ctx.beginPath(); ctx.moveTo(x - 4, by + 19); ctx.lineTo(x, by + 23); ctx.lineTo(x + 4, by + 19);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1A1816'; ctx.font = 'italic 700 10.5px Georgia, serif';
-      ctx.fillText(g.calloutText, x, by + 10);
+    ctx.fillStyle = 'rgba(18, 22, 28, 0.88)';
+    ctx.beginPath(); ctx.arc(o.x, gy, 12.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(o.x, gy, 12.5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * fill); ctx.stroke();
+    ctx.fillStyle = '#FFF9E6'; ctx.font = '700 13.5px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(o.state === 'alert' || o.suspicion >= 0.55 ? '!' : '?', o.x, gy + 1);
+
+    if (o.callout) {
+      const tw = Math.max(82, o.callout.length * 6.8 + 14);
+      const bx = o.x - tw * 0.5; const by = gy - 33;
+      ctx.fillStyle = '#FAF2DF'; ctx.strokeStyle = '#3E2E1E'; ctx.lineWidth = 1.4;
+      ctx.fillRect(bx, by, tw, 18); ctx.strokeRect(bx, by, tw, 18);
+      ctx.fillStyle = '#18222C'; ctx.font = 'italic 700 10.5px Georgia, serif';
+      ctx.fillText(o.callout, o.x, by + 9.5);
     }
   }
   ctx.restore();
 }
 
-function drawLastSeenGhost(ctx, guard, ghost) {
+function drawLastSeenGhost(ctx, o, ghost) {
   ctx.save();
   ctx.globalAlpha = ghost.alpha;
-  const x = ghost.x; const y = ghost.floorY;
-  ctx.strokeStyle = 'rgba(255, 214, 132, 0.58)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.moveTo(guard.x, guard.floorY - 44); ctx.lineTo(x, y - 32); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 110, 96, 0.65)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(ghost.x, ghost.y); ctx.stroke();
 
-  ctx.strokeStyle = '#AEEBE8'; ctx.fillStyle = 'rgba(174, 235, 232, 0.18)';
-  ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-  const h = ghost.crouched ? 38 : 54;
-  ctx.beginPath(); ctx.roundRect(x - 11, y - h, 22, h - 2, 7); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.arc(x, y - h - 6, 7, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#E8F7FA'; ctx.fillStyle = 'rgba(196, 240, 248, 0.22)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.arc(ghost.x, ghost.y, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(16, 26, 40, 0.90)'; ctx.fillRect(x - 33, y - h - 28, 66, 14);
-  ctx.fillStyle = '#D8F9F6'; ctx.font = '700 8.5px Consolas, monospace'; ctx.textAlign = 'center';
-  ctx.fillText('LAST SEEN', x, y - h - 18);
+  ctx.fillStyle = 'rgba(14, 24, 36, 0.90)'; ctx.fillRect(ghost.x - 32, ghost.y - 31, 64, 13);
+  ctx.fillStyle = '#D8FAFF'; ctx.font = '700 8.5px Consolas, monospace'; ctx.textAlign = 'center';
+  ctx.fillText('LAST SEEN', ghost.x, ghost.y - 21.5);
   ctx.restore();
 }
 
-function drawAcousticsAndRipples(ctx, acoustics) {
+function drawAcousticRipplesAndCoins(ctx, acoustics) {
   ctx.save();
-  ctx.beginPath(); ctx.rect(92, 196, 1064, 516); ctx.clip();
-
-  for (const r of acoustics.floorRings) {
-    const a = Math.max(0, r.life / r.maxLife);
-    ctx.strokeStyle = r.color; ctx.globalAlpha = a * 0.88;
-    ctx.lineWidth = r.kind === 'coin' || r.kind === 'surge' || r.kind === 'alert' ? 2.4 : 1.5;
+  for (const r of acoustics.ripples) {
+    const a = r.alpha !== undefined ? r.alpha : Math.max(0, r.life / r.maxLife);
+    const lw = r.width ?? (r.kind === 'coin' || r.kind === 'surge' || r.kind === 'alert' ? 2.6 : 2.1);
     if (r.kind === 'sprint') ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    if (r.kind === 'guard' || r.kind === 'sprint' || r.kind === 'creep') ctx.ellipse(r.x, r.y, r.r, Math.max(3, r.r * 0.24), 0, 0, Math.PI * 2);
-    else ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-    ctx.stroke(); ctx.setLineDash([]);
-  }
-
-  for (const c of acoustics.ceilingRipples) {
-    const prog = c.age / c.maxAge;
-    const alpha = Math.max(0, 1 - prog);
-    for (let k = 0; k < 3; k++) {
-      const r = 12 + k * 13 + prog * (c.maxR - 24);
-      ctx.globalAlpha = alpha * (0.94 - k * 0.2);
-      ctx.strokeStyle = c.urgent ? '#FF9838' : '#F2B644'; ctx.lineWidth = 3.4;
-      ctx.beginPath(); ctx.arc(c.x, c.y, r, 0.16 * Math.PI, 0.84 * Math.PI); ctx.stroke();
-      ctx.strokeStyle = '#FFF6D8'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(c.x, c.y, r, 0.16 * Math.PI, 0.84 * Math.PI); ctx.stroke();
+    // Dual-contrast outer dark halo + crisp bright inner sound ring (reads cleanly through walls at 768x480!)
+    ctx.strokeStyle = 'rgba(12, 18, 26, 0.52)'; ctx.globalAlpha = a * 0.72; ctx.lineWidth = lw + 2.2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = r.color; ctx.globalAlpha = Math.min(1, a * 0.96); ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    if (r.kind === 'footstep' || r.kind === 'coin') {
+      ctx.globalAlpha = a * 0.62; ctx.lineWidth = Math.max(1.4, lw - 0.5);
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r * 0.62, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.setLineDash([]);
   }
-
-  for (const m of acoustics.dustMotes) {
-    ctx.globalAlpha = Math.max(0, (m.life / m.maxLife) * 0.82);
-    ctx.fillStyle = '#F2E5C8';
-    ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
-  }
-
   ctx.globalAlpha = 1;
-  for (const coin of acoustics.coins) {
-    if (!coin.landed) {
-      ctx.strokeStyle = 'rgba(255, 224, 122, 0.72)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(coin.startX, coin.startY);
-      ctx.quadraticCurveTo((coin.startX + coin.targetX) * 0.5, Math.min(coin.startY, coin.floorY) - 44, coin.x, coin.y);
-      ctx.stroke(); ctx.setLineDash([]);
+  for (const c of acoustics.coins) {
+    if (!c.landed) {
+      ctx.strokeStyle = 'rgba(255, 224, 122, 0.68)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(c.startX, c.startY); ctx.lineTo(c.x, c.y - c.z); ctx.stroke(); ctx.setLineDash([]);
     }
-    ctx.fillStyle = '#FFE07A'; ctx.strokeStyle = '#1A1816'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(coin.x, coin.y, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFD166'; ctx.strokeStyle = '#141C24'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y - c.z, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   ctx.restore();
 }
 
 function drawContextHint(ctx, state) {
-  if (state.mode !== 'playing' || !state.player.interactHint) return;
+  if (state.mode !== 'playing' || !state.player.hint) return;
   const p = state.player;
-  const ty = p.floorY - (p.crouched ? 58 : 78);
-  const text = p.interactHint;
   ctx.save();
   ctx.font = '700 10px Consolas, monospace';
-  const tw = ctx.measureText(text).width + 14;
-  ctx.fillStyle = 'rgba(22, 20, 18, 0.86)'; ctx.strokeStyle = '#E5AC3E'; ctx.lineWidth = 1.2;
-  ctx.fillRect(p.x - tw * 0.5, ty - 14, tw, 17); ctx.strokeRect(p.x - tw * 0.5, ty - 14, tw, 17);
-  ctx.fillStyle = '#FFF5D6'; ctx.textAlign = 'center';
-  ctx.fillText(text, p.x, ty - 2);
+  const tw = ctx.measureText(p.hint).width + 14;
+  ctx.fillStyle = 'rgba(18, 24, 32, 0.88)'; ctx.strokeStyle = '#F2B838'; ctx.lineWidth = 1.2;
+  ctx.fillRect(p.x - tw * 0.5, p.y - 46, tw, 17); ctx.strokeRect(p.x - tw * 0.5, p.y - 46, tw, 17);
+  ctx.fillStyle = '#FFF6D8'; ctx.textAlign = 'center';
+  ctx.fillText(p.hint, p.x, p.y - 34);
   ctx.restore();
 }

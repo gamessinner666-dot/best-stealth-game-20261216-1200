@@ -1,19 +1,18 @@
-// FUSEDECK coordinator: binds stealth simulation, controls, audio, and cutaway renderer.
-// Imports core stealth systems first; level catalog and shot staging live in separate tail modules.
+// FUSEDECK v5 coordinator: 60Hz fixed-step 2.5D top-down deckplan stealth loop,
+// 8-directional keyboard + mouse controls, conserved-power circuits, and voyage progression.
 
-import { createCircuitGrid, findNearbyBreaker, findBreakerAtPoint, toggleBreakerShunt, updateCircuitGrid } from './power-grid.js';
-import { castVisionPolygon } from './vision-cones.js';
-import { createGuardRoster, updateGuardRoster } from './guard-ai.js';
-import { createAcousticState, emitCoinDecoy, emitSurgeChime, updateAcoustics } from './acoustics.js';
-import { createStowaway, findNearbyCover, findNearbyDoor, findNearbyLink, moveStowaway, checkLifeboatExtraction } from './stealth-physics.js';
-import { createCutawayRenderer } from './render-actors.js';
+import { buildDeckLevel, findCoverAdjacent, getRoomAt, resolveCircleObstacles } from './deck-geometry.js';
+import { createPowerCircuits, findCircuitAtPoint, findNearbyCircuit, toggleCircuitShunt, updatePowerCircuits } from './power-circuits.js';
+import { castVisionCone } from './raycast-vision.js';
+import { createOfficerRoster, updateOfficerRoster } from './officer-ai.js';
+import { createAcousticState, emitCoinToss, emitPlayerFootstep, emitSurgeChime, updateAcoustics } from './acoustics.js';
+import { createDeckplanRenderer } from './render-actors.js';
 import { createMaritimeAudio } from './maritime-audio.js';
-import { countTotalSeals, loadSavedSeals, populateManifestCard, renderVoyageDrawer, saveVoyageSeals } from './hud-manifest.js';
-import { buildVoyageLevel, getDailyVoyageSeed, VOYAGE_CATALOG } from './voyages.js';
-import { stageShowcaseShot } from './shots.js';
+import { countTotalSeals, loadSavedSeals, populateManifestCard, renderVoyageDrawer, saveVoyageSeals } from './manifest-hud.js';
+import { getDailyVoyageSeed, VOYAGE_CATALOG } from './vessel-catalog.js';
 
 const canvas = document.getElementById('deckCanvas');
-const renderer = createCutawayRenderer(canvas);
+const renderer = createDeckplanRenderer(canvas);
 const audio = createMaritimeAudio();
 const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
@@ -25,33 +24,35 @@ const els = Object.fromEntries(
 );
 
 const keys = new Set();
-const edge = { up: false, down: false, hide: false, interact: false, coin: false };
+const edge = { crouch: false, interact: false, coin: false };
 let sealsMap = loadSavedSeals();
 let state = null;
-let frozen = false;
+let pausedLoop = false;
 let lastTs = 0;
 
-function clearEdges() {
-  edge.up = edge.down = edge.hide = edge.interact = edge.coin = false;
-}
+function clearEdges() { edge.crouch = edge.interact = edge.coin = false; }
+function announce(msg) { if (els.srStatus) els.srStatus.textContent = msg; }
+function isModalOpen() { return !els.guideSheet.classList.contains('hidden') || !els.voyageDrawer.classList.contains('hidden'); }
 
 export function loadVoyage(voyageIndex, customSeed = null) {
-  const level = buildVoyageLevel(voyageIndex, customSeed);
-  const grid = createCircuitGrid(level, level.cabins);
-  const player = createStowaway(level);
-  const guards = createGuardRoster(level);
+  const level = buildDeckLevel(voyageIndex, customSeed);
+  const grid = createPowerCircuits(level);
+  const officers = createOfficerRoster(level);
   const acoustics = createAcousticState();
+  const player = {
+    x: level.spawn.x, y: level.spawn.y, angle: 0, vx: 0, vy: 0,
+    crouched: false, hidden: true, walkPhase: 0, stepTimer: 0.28,
+    coinsLeft: level.coins, coinsUsed: 0, hint: '',
+    trail: [{ x: level.spawn.x, y: level.spawn.y }], trailTimer: 0,
+  };
   clearEdges();
 
   state = {
-    voyageIndex: level.meta.index, customSeed, level, grid, player, guards, acoustics,
+    voyageIndex: level.meta.index, customSeed, level, grid, player, officers, acoustics,
     mode: 'playing', time: 0, shake: 0, transientHint: '', transientTimer: 0,
     stats: { elapsed: 0, alarms: 0, nearMissesRecovered: 0, maxSuspicion: 0, anyAlert: false },
   };
-  for (const g of guards) {
-    const cab = level.cabins.find((c) => c.deck === g.deck && g.x >= c.x0 && g.x <= c.x1);
-    g.cone = castVisionPolygon(g, level, cab ? cab.state : 'LIT');
-  }
+  refreshAllCones();
   els.guideSheet.classList.add('hidden');
   els.voyageDrawer.classList.add('hidden');
   els.manifestCard.classList.add('hidden');
@@ -59,66 +60,99 @@ export function loadVoyage(voyageIndex, customSeed = null) {
   announce(`Boarded ${level.vessel.name}, Voyage ${level.meta.number}: ${level.meta.title}.`);
 }
 
-function announce(msg) {
-  if (els.srStatus) els.srStatus.textContent = msg;
+function refreshAllCones() {
+  for (const o of state.officers) {
+    const r = getRoomAt(state.level.rooms, o.x, o.y);
+    o.cone = castVisionCone(o, state.level, r?.state ?? 'LIT');
+  }
 }
 
-function isModalOpen() {
-  return !els.guideSheet.classList.contains('hidden') || !els.voyageDrawer.classList.contains('hidden');
-}
-
-function triggerBreaker(circuit) {
-  return toggleBreakerShunt(state.grid, circuit, state.level.cabins, {
-    onPowerSurge: (c, _darkCab, surgeCab) => {
-      audio.playBreakerClunk(true);
-      emitSurgeChime(state.acoustics, surgeCab, c);
-      announce(`Diverted Circuit ${c.id}: cabin darkened, linked cabin surged.`);
+function triggerCircuit(circuit) {
+  return toggleCircuitShunt(state.grid, circuit, state.level.rooms, {
+    onSurge: (c) => {
+      audio.playBreaker(true);
+      emitSurgeChime(state.acoustics, c);
+      announce(`Diverted Circuit ${c.id}: ${c.darkRoomName} darkened, ${c.surgeRoomName} surged.`);
     },
-    onBreakerReset: (c) => {
-      audio.playBreakerClunk(false);
+    onReset: (c) => {
+      audio.playBreaker(false);
       announce(`Circuit ${c.id} restored.`);
     },
   });
 }
 
-function handleInteract() {
-  if (!state || state.mode !== 'playing') return;
-  const brk = findNearbyBreaker(state.grid, state.player.deck, state.player.x, 54);
-  if (brk && triggerBreaker(brk).changed) return;
-  const door = findNearbyDoor(state.level, state.player.deck, state.player.x);
-  if (door && !door.locked) {
-    door.open = !door.open;
-    audio.playBreakerClunk(false);
-  }
-}
-
-function tossCoinToward(targetX) {
-  if (!state || state.mode !== 'playing' || state.player.coinsLeft <= 0 || state.player.deck < 0) return;
+function tossCoin(tx, ty) {
+  if (!state || state.mode !== 'playing' || state.player.coinsLeft <= 0) return;
   state.player.coinsLeft -= 1;
   state.player.coinsUsed += 1;
-  emitCoinDecoy(state.acoustics, state.player, targetX, state.level);
+  emitCoinToss(state.acoustics, state.player, tx, ty);
   announce('Tossed brass coin decoy.');
 }
 
-function refreshHint() {
-  const { level, grid, player } = state;
-  if (state.transientTimer > 0) {
-    player.interactHint = state.transientHint;
-    return;
+function updatePlayer(dt) {
+  const { player, level, grid, acoustics } = state;
+  if (edge.crouch) player.crouched = !player.crouched;
+  if (edge.interact) {
+    const nearC = findNearbyCircuit(grid, player.x, player.y, 60);
+    if (nearC) triggerCircuit(nearC);
   }
-  if (player.deck === -1) { player.interactHint = 'Board Lifeboat Exit →'; return; }
-  const brk = findNearbyBreaker(grid, player.deck, player.x, 52);
-  if (brk) { player.interactHint = brk.active ? `[E] Reclaim Shunt ${brk.id}` : `[E] Divert Circuit ${brk.id}`; return; }
-  const up = findNearbyLink(level, player.deck, player.x, -1);
-  if (up) { player.interactHint = up.toDeck === -1 ? '[W] Climb to Boat Deck' : '[W] Climb Up'; return; }
-  const dn = findNearbyLink(level, player.deck, player.x, 1);
-  if (dn) { player.interactHint = dn.kind === 'hatch' ? '[S] Drop Hatch' : '[S] Climb Down'; return; }
-  const cov = findNearbyCover(level, player.deck, player.x);
-  player.interactHint = (cov && !player.inCoverId) ? '[Space] Hide in Cover' : '';
+  if (edge.coin) {
+    tossCoin(player.x + Math.cos(player.angle) * 145, player.y + Math.sin(player.angle) * 145);
+  }
+
+  let ix = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  let iy = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+  const mag = Math.hypot(ix, iy);
+  if (mag > 0) { ix /= mag; iy /= mag; }
+
+  const sprinting = Boolean((keys.has('ShiftLeft') || keys.has('ShiftRight')) && mag > 0);
+  if (sprinting) player.crouched = false;
+  const speed = sprinting ? 186 : player.crouched ? 76 : 126;
+
+  if (mag > 0) {
+    player.angle = Math.atan2(iy, ix);
+    const res = resolveCircleObstacles(player.x + ix * speed * dt, player.y + iy * speed * dt, 12, level);
+    player.vx = (res.x - player.x) / (dt || 0.016);
+    player.vy = (res.y - player.y) / (dt || 0.016);
+    player.x = res.x; player.y = res.y;
+    player.walkPhase += dt * (sprinting ? 13 : player.crouched ? 5.8 : 9);
+    player.stepTimer -= dt;
+    if (player.stepTimer <= 0) {
+      player.stepTimer = sprinting ? 0.25 : player.crouched ? 0.56 : 0.38;
+      emitPlayerFootstep(acoustics, player, sprinting);
+      audio.playFootstep(player.x, player.y, player.x, player.y, sprinting);
+    }
+  } else {
+    player.vx = player.vy = 0;
+  }
+
+  const room = getRoomAt(level.rooms, player.x, player.y);
+  const nearCov = findCoverAdjacent(level.covers, player.x, player.y, 26);
+  player.hidden = Boolean((room && room.state === 'DARK') || (player.crouched && nearCov));
+
+  // Record 2D deckplan route breadcrumb
+  player.trailTimer += dt;
+  if (player.trailTimer >= 0.32) {
+    player.trailTimer = 0;
+    const last = player.trail[player.trail.length - 1];
+    if (!last || Math.hypot(last.x - player.x, last.y - player.y) > 20) {
+      player.trail.push({ x: Math.round(player.x), y: Math.round(player.y) });
+      if (player.trail.length > 96) player.trail.shift();
+    }
+  }
+
+  if (state.transientTimer > 0) {
+    player.hint = state.transientHint;
+  } else {
+    const brk = findNearbyCircuit(grid, player.x, player.y, 58);
+    if (brk) player.hint = brk.active ? `[E] Reclaim Shunt ${brk.id}` : `[E] Divert Circuit ${brk.id}`;
+    else if (Math.hypot(player.x - level.exit.dockX, player.y - level.exit.dockY) < 72) player.hint = 'Board Lifeboat Exit →';
+    else player.hint = '';
+  }
 }
 
 export function stepSimulation(dt) {
-  if (!state || frozen) return;
+  if (!state || pausedLoop) return;
   state.time += dt;
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 14);
   if (state.transientTimer > 0) state.transientTimer = Math.max(0, state.transientTimer - dt);
@@ -130,42 +164,34 @@ export function stepSimulation(dt) {
   }
 
   state.stats.elapsed += dt;
-  if (edge.interact) handleInteract();
-  if (edge.coin) tossCoinToward(state.player.x + state.player.dir * 165);
-
-  const input = {
-    left: keys.has('KeyA') || keys.has('ArrowLeft'),
-    right: keys.has('KeyD') || keys.has('ArrowRight'),
-    sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    justUp: edge.up, justDown: edge.down, justHide: edge.hide,
-  };
+  updatePlayer(dt);
   clearEdges();
 
-  moveStowaway(state.player, input, state.level, state.acoustics, dt, {
-    onPlayerStep: (run) => audio.playFootstepThud(state.player.x, state.player.x, true, run),
-  });
-  updateCircuitGrid(state.grid, state.level.cabins, dt, { onBreakerReset: () => audio.playBreakerClunk(false) });
-  updateAcoustics(state.acoustics, dt, { onCoinLand: (c) => audio.playCoinClink((c.x - state.player.x) / 400) });
+  updatePowerCircuits(state.grid, state.level.rooms, dt, { onReset: () => audio.playBreaker(false) });
+  updateAcoustics(state.acoustics, dt, { onCoinLand: (c) => audio.playCoin((c.x - state.player.x) / 420) });
 
-  const res = updateGuardRoster(state.guards, state.player, state.level, state.grid, state.acoustics, dt, {
-    onGuardFootstep: (g) => audio.playFootstepThud(g.x, state.player.x, g.deck === state.player.deck, g.arch.heavyBoots),
-    onNearMiss: () => audio.playNearMissSting(),
+  const res = updateOfficerRoster(state.officers, state.player, state.level, state.acoustics, dt, {
+    onFootstep: (o) => audio.playFootstep(o.x, o.y, state.player.x, state.player.y, o.spec.heavy),
+    onNearMiss: () => audio.playNearMiss(),
     onNearMissRecovered: () => { state.stats.nearMissesRecovered += 1; },
-    onAlarmRaised: () => { state.stats.alarms += 1; state.shake = 3.8; audio.playWhistleAlarm(); },
+    onAlarmRaised: () => { state.stats.alarms += 1; state.shake = 4.0; audio.playAlarm(); },
   });
   state.stats.maxSuspicion = res.maxSuspicion;
   state.stats.anyAlert = res.anyAlert;
-  refreshHint();
 
   if (res.caught) {
     state.mode = 'caught';
     els.caughtBanner.classList.remove('hidden');
     return;
   }
-  if (checkLifeboatExtraction(state.player, state.level)) {
+
+  // Check Sea-Emerald Lifeboat Exit extraction!
+  const ex = state.level.exit;
+  if (Math.hypot(state.player.x - ex.x, state.player.y - ex.y) <= 58
+      || Math.hypot(state.player.x - ex.dockX, state.player.y - ex.dockY) <= 32) {
     state.mode = 'won';
-    state.player.trail.push({ x: state.level.exit.x, deck: -1 });
-    audio.playExtractionFanfare();
+    state.player.trail.push({ x: ex.x, y: ex.y });
+    audio.playEscape();
     sealsMap = saveVoyageSeals(sealsMap, state.voyageIndex, populateManifestCard(els, state));
     els.manifestCard.classList.remove('hidden');
   }
@@ -193,9 +219,7 @@ export function bindControls() {
     audio.unlock();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (!keys.has(e.code)) {
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') edge.up = true;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') edge.down = true;
-      if (e.code === 'Space') edge.hide = true;
+      if (e.code === 'Space' || e.code === 'KeyC') edge.crouch = true;
       if (e.code === 'KeyE') edge.interact = true;
       if (e.code === 'KeyQ') edge.coin = true;
       if (e.code === 'KeyR') loadVoyage(state.voyageIndex, state.customSeed);
@@ -210,20 +234,20 @@ export function bindControls() {
   canvas.addEventListener('mousemove', (e) => {
     if (!state) return;
     const p = toCanvas(e);
-    const hit = findBreakerAtPoint(state.grid, state.level.cabins, p.x, p.y);
-    const inReach = hit && state.player.deck === hit.breakerDeck && Math.abs(state.player.x - hit.breakerX) <= 130;
-    state.grid.hoveredCircuitId = inReach ? hit.id : null;
+    const hit = findCircuitAtPoint(state.grid, p.x, p.y);
+    const inReach = hit && Math.hypot(state.player.x - hit.bx, state.player.y - hit.by) <= 140;
+    state.grid.hoveredId = inReach ? hit.id : null;
   });
   canvas.addEventListener('click', (e) => {
     audio.unlock();
     if (!state || state.mode !== 'playing' || isModalOpen()) return;
     const p = toCanvas(e);
-    const hit = findBreakerAtPoint(state.grid, state.level.cabins, p.x, p.y);
+    const hit = findCircuitAtPoint(state.grid, p.x, p.y);
     if (!hit) return;
-    if (state.player.deck === hit.breakerDeck && Math.abs(state.player.x - hit.breakerX) <= 130) {
-      triggerBreaker(hit);
+    if (Math.hypot(state.player.x - hit.bx, state.player.y - hit.by) <= 140) {
+      triggerCircuit(hit);
     } else {
-      state.transientHint = `Move closer to Circuit ${hit.id}`;
+      state.transientHint = `Move closer to Fuse Box ${hit.id}`;
       state.transientTimer = 1.4;
       announce(state.transientHint);
     }
@@ -231,7 +255,10 @@ export function bindControls() {
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     audio.unlock();
-    if (state && state.mode === 'playing' && !isModalOpen()) tossCoinToward(toCanvas(e).x);
+    if (state && state.mode === 'playing' && !isModalOpen()) {
+      const p = toCanvas(e);
+      tossCoin(p.x, p.y);
+    }
   });
 
   els.btnGuide.onclick = els.btnCloseGuide.onclick = els.btnEmbark.onclick = toggleGuide;
@@ -250,16 +277,6 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 
-export function bootstrapGame() {
-  bindControls();
-  const shot = new URLSearchParams(window.location.search).get('shot');
-  if (shot) {
-    frozen = true;
-    stageShowcaseShot(shot, loadVoyage, () => state, els, renderer);
-    return;
-  }
-  loadVoyage(0);
-  requestAnimationFrame(frame);
-}
-
-bootstrapGame();
+bindControls();
+loadVoyage(0);
+requestAnimationFrame(frame);
