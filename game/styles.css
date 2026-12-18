@@ -1,151 +1,452 @@
-/* FUSEDECK v5 — 1929 Gouache Archival Deck-Plan Styling (Zero external fonts, zero SaaS chrome) */
-*, *::before, *::after { box-sizing: border-box; }
+/* FUSEDECK — 1929 Archival Maritime Cutaway Styling (Zero external fonts, zero SaaS chrome) */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
 
 html, body {
-  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-  background: #141A21;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1B1714;
   font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
-  color: #1B2632;
+  color: #1A1816;
   user-select: none;
 }
 
 #stage {
-  position: relative; width: 100vw; height: 100vh;
-  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #deckCanvas {
-  width: min(100vw, 160vh); height: min(100vh, 62.5vw);
-  max-width: 1280px; max-height: 800px; display: block;
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.62);
+  width: min(100vw, 160vh);
+  height: min(100vh, 62.5vw);
+  max-width: 1280px;
+  max-height: 800px;
+  display: block;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
   cursor: crosshair;
 }
 
+/* Unboxed hairline controls positioned cleanly inside top-right parchment sky margin */
 #topActions {
   position: absolute;
-  top: calc(50% - min(50vh, 31.25vw, 400px) + 21px);
-  right: calc(50% - min(50vw, 80vh, 640px) + 24px);
-  display: flex; gap: 7px; align-items: center; z-index: 5;
+  top: calc(50% - min(50vh, 31.25vw, 400px) + 27px);
+  right: calc(50% - min(50vw, 80vh, 640px) + 34px);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  z-index: 5;
 }
 
 #topActions button {
-  background: #EFE4CE; border: 1px solid #8A6D46; color: #1B2632;
-  font-family: Consolas, 'Cascadia Mono', monospace;
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em;
-  height: 25px; padding: 0 8px; cursor: pointer;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(94, 72, 52, 0.45);
+  color: #2B2118;
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 3px;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
 }
 
-#topActions button:hover { background: #E3D2B2; border-color: #9C2F24; color: #9C2F24; }
-button:focus { outline: none; }
-button:focus-visible { outline: 2px solid #C89B54; outline-offset: 2px; }
-.hidden { display: none !important; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#topActions button:hover {
+  color: #9C2F24;
+  border-bottom-color: #9C2F24;
+}
 
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: 2px solid #B58E4C;
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Archival parchment sheets (Field Guide & Voyage Drawer) */
 .archival-sheet {
-  position: absolute; inset: 0; background: rgba(12, 20, 28, 0.56);
-  display: flex; align-items: center; justify-content: center; z-index: 20;
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 22, 28, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
 }
 
 .sheet-inner {
-  width: min(920px, 88vw); max-height: 84vh; overflow-y: auto;
-  background: #F4EBDC; border: 2px solid #263442;
-  box-shadow: inset 0 0 0 4px #F4EBDC, inset 0 0 0 5px #C89B54, 0 22px 54px rgba(0, 0, 0, 0.5);
-  padding: 22px 26px;
+  width: min(940px, 88vw);
+  max-height: 84vh;
+  overflow-y: auto;
+  background: #F5ECD8;
+  border: 2px solid #5E4834;
+  outline: 4px solid #F5ECD8;
+  box-shadow: inset 0 0 0 4px #F5ECD8, inset 0 0 0 5px #B58E4C, 0 22px 54px rgba(0, 0, 0, 0.45);
+  padding: 24px 28px;
 }
 
 .sheet-head {
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-  border-bottom: 1px solid #C89B54; padding-bottom: 10px; margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid #B58E4C;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
 }
 
-.sheet-head h2 { margin: 0; font-size: 19px; letter-spacing: 0.13em; }
-.sheet-sub { margin: 4px 0 0; font-style: italic; font-size: 13px; color: #544434; width: 100%; }
+.sheet-head h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.14em;
+  color: #1A1816;
+}
 
-.guide-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 16px; }
-.guide-plate { border-top: 2px solid #C89B54; padding-top: 9px; }
-.guide-plate h3 { margin: 0 0 7px; font-size: 12.5px; letter-spacing: 0.08em; color: #9C2F24; }
-.guide-plate p { margin: 0; font-size: 12.5px; line-height: 1.48; color: #263442; }
+.sheet-sub {
+  margin: 4px 0 0;
+  font-style: italic;
+  font-size: 13.5px;
+  color: #4D3B2A;
+  width: 100%;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.guide-plate {
+  border-top: 2px solid #B58E4C;
+  padding-top: 10px;
+}
+
+.guide-plate h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #9C2F24;
+}
+
+.guide-plate p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #2B2118;
+}
 
 .sheet-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  border-top: 1px solid #C89B54; padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #B58E4C;
+  padding-top: 14px;
 }
 
-.key-strip { font-family: Consolas, monospace; font-size: 11px; color: #3D3124; }
-kbd { background: #E9DEC8; border: 1px solid #9A7D56; border-radius: 2px; padding: 1px 5px; font-size: 10.5px; font-weight: 700; }
+.key-strip {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 11.5px;
+  color: #3E3022;
+}
+
+kbd {
+  background: #EAE0CA;
+  border: 1px solid #9A7D56;
+  border-radius: 2px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
 
 .cta-btn {
-  background: #B8322A; color: #FBF4E4; border: 1.5px solid #6E1C16;
-  font-family: Georgia, serif; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em;
-  padding: 8px 14px; cursor: pointer; white-space: nowrap;
+  background: #B83A2A;
+  color: #FBF4E4;
+  border: 1.5px solid #6E1E15;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  padding: 9px 18px;
+  cursor: pointer;
 }
-.cta-btn:hover { background: #9B2620; }
+
+.cta-btn:hover {
+  background: #9E2E20;
+}
 
 .ghost-btn {
-  background: transparent; color: #263442; border: 1px solid #8A6D46;
-  font-family: Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-  padding: 6px 11px; cursor: pointer;
+  background: transparent;
+  color: #3A2C1F;
+  border: 1px solid #8A6D46;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 7px 12px;
+  cursor: pointer;
 }
-.ghost-btn:hover { background: #E9DEC8; }
 
-.voyage-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-.vessel-col h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid #C89B54; padding-bottom: 4px; }
+.ghost-btn:hover {
+  background: #EAE0CA;
+}
+
+/* Voyage 36-level catalog grid */
+.voyage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.vessel-col h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1A1816;
+  border-bottom: 1px solid #B58E4C;
+  padding-bottom: 4px;
+}
+
 .voyage-btn {
-  display: flex; justify-content: space-between; align-items: center; width: 100%;
-  background: #EFE4CE; border: 1px solid #C6AE82; padding: 5px 7px; margin-bottom: 4px;
-  font-family: Georgia, serif; font-size: 11px; color: #1B2632; cursor: pointer; text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: #EFE4CD;
+  border: 1px solid #C6AE82;
+  padding: 5px 7px;
+  margin-bottom: 5px;
+  font-family: Georgia, serif;
+  font-size: 11.5px;
+  color: #1A1816;
+  cursor: pointer;
+  text-align: left;
 }
-.voyage-btn:hover { background: #E4D3B2; border-color: #9C2F24; }
-.voyage-btn.active { background: #1E3D52; color: #F7ECCF; border-color: #141A21; }
-.voyage-seals { font-family: Consolas, monospace; font-size: 10px; color: #147A5C; font-weight: 700; }
-.voyage-btn.active .voyage-seals { color: #FFE07A; }
-.mono-stat { font-family: Consolas, monospace; font-size: 12px; font-weight: 700; color: #147A5C; }
 
-/* Slim 34% left-aligned Wax-Stamped Manifest card (leaves 62% of live vessel & lowered Lifeboat unobstructed!) */
+.voyage-btn:hover {
+  background: #E5D4B2;
+  border-color: #9C2F24;
+}
+
+.voyage-btn.active {
+  background: #1E3D52;
+  color: #F7ECCF;
+  border-color: #1A1816;
+}
+
+.voyage-seals {
+  font-family: Consolas, monospace;
+  font-size: 10.5px;
+  color: #1E7A5C;
+  font-weight: 700;
+}
+
+.voyage-btn.active .voyage-seals {
+  color: #FFE07A;
+}
+
+.mono-stat {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1E7A5C;
+}
+
+/* Left-aligned Wax-Stamped Voyage Clearance Manifest (keeps lowered Lifeboat visible on right!) */
 .manifest-card {
   position: absolute;
-  left: calc(50% - min(50vw, 80vh, 640px) + 28px);
-  top: calc(50% - min(50vh, 31.25vw, 400px) + 84px);
-  width: 422px; max-width: 35vw;
-  background: #F5ECD9; border: 2px solid #263442;
-  box-shadow: 0 22px 54px rgba(6, 14, 22, 0.58);
-  padding: 7px; z-index: 15;
+  left: calc(50% - min(50vw, 80vh, 640px) + 42px);
+  top: calc(50% - min(50vh, 31.25vw, 400px) + 104px);
+  width: 540px;
+  max-width: 46vw;
+  background: #F6EEDB;
+  border: 2px solid #5E4834;
+  box-shadow: 0 20px 52px rgba(10, 14, 22, 0.52);
+  padding: 8px;
+  z-index: 15;
 }
 
-.manifest-border { border: 1px solid #C89B54; padding: 16px 18px; }
-.manifest-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
-.manifest-kicker { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: #6B5238; white-space: nowrap; }
+.manifest-border {
+  border: 1px solid #B58E4C;
+  padding: 18px 22px 18px;
+  position: relative;
+}
 
-.manifest-stamp {
-  border: 3px double #0E6A4C; color: #0E6A4C;
-  font-family: Georgia, serif; font-size: 14.5px; font-weight: 700; letter-spacing: 0.11em;
-  padding: 4px 10px; transform: rotate(-6deg); background: rgba(20, 142, 102, 0.14);
+.manifest-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.manifest-kicker {
+  font-family: Consolas, monospace;
+  font-size: 9.8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #6B5238;
   white-space: nowrap;
 }
-.manifest-stamp.spotted { border-color: #B8322A; color: #B8322A; background: rgba(184, 50, 42, 0.10); }
-.manifest-title { margin: 2px 0 12px; font-size: 21px; color: #1B2632; }
+
+.manifest-stamp {
+  border: 3px double #0E6A4C;
+  color: #0E6A4C;
+  font-family: Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  padding: 4px 10px;
+  transform: rotate(-6deg);
+  background: rgba(18, 128, 92, 0.15);
+  white-space: nowrap;
+}
+
+.manifest-stamp.spotted {
+  border-color: #B83A2A;
+  color: #B83A2A;
+  background: rgba(184, 58, 42, 0.08);
+}
+
+.manifest-title {
+  margin: 2px 0 14px;
+  font-size: 24px;
+  letter-spacing: 0.04em;
+  color: #1A1816;
+}
 
 .manifest-stats {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px;
-  border-top: 1px solid #C89B54; border-bottom: 1px solid #C89B54; padding: 9px 0; margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  border-top: 1px solid #B58E4C;
+  border-bottom: 1px solid #B58E4C;
+  padding: 10px 0;
+  margin-bottom: 12px;
 }
-.m-stat { display: flex; flex-direction: column; }
-.m-stat-k { font-family: Consolas, monospace; font-size: 9px; letter-spacing: 0.08em; color: #6B5238; }
-.m-stat-v { font-family: Consolas, monospace; font-size: 14px; font-weight: 700; color: #1B2632; margin-top: 1px; }
 
-.manifest-route { margin-bottom: 10px; }
-.route-label { display: block; font-family: Consolas, monospace; font-size: 9px; letter-spacing: 0.09em; color: #6B5238; margin-bottom: 4px; }
-#routeMiniCanvas { width: 100%; height: 124px; display: block; background: #EAE0CA; border: 1px solid #C6AE82; }
+.m-stat {
+  display: flex;
+  flex-direction: column;
+}
 
-.manifest-seals { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-family: Consolas, monospace; font-size: 10px; }
-.seal-pill { padding: 3px 7px; border: 1px solid #B58E4C; color: #6B5238; }
-.seal-pill.earned { border-color: #0E6A4C; color: #0E5C43; background: rgba(20, 142, 102, 0.14); font-weight: 700; }
-.manifest-actions { display: flex; justify-content: space-between; align-items: center; }
+.m-stat-k {
+  font-family: Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: #6B5238;
+}
 
+.m-stat-v {
+  font-family: Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1A1816;
+  margin-top: 2px;
+}
+
+.manifest-route {
+  margin-bottom: 12px;
+}
+
+.route-label {
+  display: block;
+  font-family: Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: #6B5238;
+  margin-bottom: 4px;
+}
+
+#routeMiniCanvas {
+  width: 100%;
+  height: 74px;
+  display: block;
+  background: #EFE4CD;
+  border: 1px solid #C6AE82;
+}
+
+.manifest-seals {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+}
+
+.seal-pill {
+  padding: 3px 8px;
+  border: 1px solid #B58E4C;
+  color: #6B5238;
+}
+
+.seal-pill.earned {
+  border-color: #0E6A4C;
+  color: #0F5C43;
+  background: rgba(20, 134, 96, 0.15);
+  font-weight: 700;
+}
+
+.manifest-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Caught banner */
 .caught-banner {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 400px; background: #F5ECD9; border: 2px solid #9C2F24;
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.58); padding: 18px 22px; text-align: center; z-index: 18;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 420px;
+  background: #F5ECD8;
+  border: 2px solid #9C2F24;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  padding: 20px 24px;
+  text-align: center;
+  z-index: 18;
 }
-.caught-stamp { display: inline-block; border: 2px solid #9C2F24; color: #9C2F24; font-weight: 700; letter-spacing: 0.12em; padding: 3px 10px; font-size: 13px; margin-bottom: 9px; }
-.caught-banner p { margin: 0 0 13px; font-size: 13px; color: #263442; }
+
+.caught-stamp {
+  display: inline-block;
+  border: 2px solid #9C2F24;
+  color: #9C2F24;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 3px 10px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.caught-banner p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: #2B2118;
+}
